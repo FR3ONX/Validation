@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Validation</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Playfair+Display:ital,wght@1,700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+/* الألوان هنا: عدّلها زي ما تحب */
+:root{
+  --bg:#F2F6F8; --card:#FFFFFF; --ink:#17303F; --muted:#5D7080; --line:#DCE4EA;
+  --good:#2F7D6B; --bad:#C65A3A; --info:#3B6FA0; --soft:#E7F0EE;
+  color-scheme:light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0E1A24; --card:#16262F; --ink:#E6EEF3; --muted:#9BB0BE; --line:#27394A;
+  --good:#58B79F; --bad:#E58B6C; --info:#79A9D6; --soft:#1B3330; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E1A24; --card:#16262F; --ink:#E6EEF3; --muted:#9BB0BE; --line:#27394A;
+  --good:#58B79F; --bad:#E58B6C; --info:#79A9D6; --soft:#1B3330; color-scheme:dark}
+*{box-sizing:border-box}
+html{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;font-size:16px;line-height:1.6}
+.app{max-width:720px;margin:0 auto;padding:16px;position:relative;z-index:1}
+h1{margin:4px 0 16px;font-family:"Playfair Display",Georgia,"Times New Roman",serif;font-style:italic;font-size:38px;font-weight:700;letter-spacing:.06em;text-align:center}
+.up{display:block;border:2px dashed var(--line);background:var(--card);border-radius:18px;padding:18px;text-align:center;cursor:pointer}
+.up:focus-within{outline:3px solid var(--info)}
+.up.drag{border-color:var(--info);background:var(--soft)}
+.up input{position:absolute;opacity:0;width:1px;height:1px}
+.ups{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.rbtn{font:inherit;color:inherit;width:100%;cursor:pointer}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal[hidden]{display:none}
+.mbox{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;max-width:520px;width:100%;max-height:85vh;display:flex;flex-direction:column;padding:14px 16px}
+.mh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.mb{display:flex;gap:8px}
+#rml{overflow:auto}
+.up{padding:16px 10px}
+.up span{display:block;overflow-wrap:anywhere}
+.up b{display:block;font-size:17px}.up span{color:var(--muted);font-size:14px}
+#msg{margin:10px 0 0;color:var(--bad);font-size:14px;min-height:0}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:16px 0 12px;padding-bottom:4px}
+.tabs button{flex:1 0 auto;border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:999px;padding:8px 16px;font:inherit;font-size:15px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--info);outline-offset:2px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.card.full{grid-column:1/-1}
+.lbl{color:var(--muted);font-size:14px}
+.num{font-size:36px;font-weight:700;line-height:1.2}
+.sub{color:var(--muted);font-size:13px}
+.good{color:var(--good)}.bad{color:var(--bad)}
+.defs{margin:12px 2px;color:var(--muted);font-size:13px;line-height:1.9}
+.row{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+.ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:14px}
+select{font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.stars{display:grid;gap:10px}
+.st h3{margin:0 0 6px;font-size:18px;display:flex;justify-content:space-between;gap:8px}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;font-size:14px;color:var(--muted)}
+.kv b{color:var(--ink);font-weight:600}
+.asr{display:flex;align-items:center;gap:18px}
+.ic{display:block;margin:0 auto 4px;color:var(--info)}
+.up{position:relative}
+.app{min-height:calc(100vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));display:flex;flex-direction:column}
+.sig{margin-top:auto;padding:28px 0 8px;text-align:right;direction:ltr;font-family:"Playfair Display",Georgia,serif;font-style:italic;font-size:15px;color:var(--muted)}
+body:not(.loaded) h1{margin-bottom:48px}
+.pl{position:absolute;inset:0;border:2px solid var(--info);border-radius:18px;opacity:0;pointer-events:none}
+.route{position:absolute;left:0;top:0;pointer-events:none;z-index:0;overflow:visible}
+.route path{stroke:var(--muted);stroke-width:2;stroke-dasharray:6 6;opacity:.6}
+.route circle{fill:var(--info)}
+.loaded .pl,.loaded .route{display:none}
+@media (prefers-reduced-motion:no-preference){
+  .pl{animation:pl 2.6s ease-out infinite}
+  @keyframes pl{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.1,1.22);opacity:0}}
+  .route path{animation:dsh 1.2s linear infinite}
+  @keyframes dsh{to{stroke-dashoffset:-24}}
+}
+@media (prefers-reduced-motion:reduce){.pl,.route circle{display:none}}
+.st{position:relative;overflow:hidden;padding-inline-start:24px}
+.st::before{content:"";position:absolute;inset-block:0;inset-inline-start:0;width:6px;background:var(--bad)}
+.st.ok::before{background:var(--good)}
+details{margin-top:8px;background:var(--soft);border-radius:12px;padding:8px 12px;font-size:14px}
+summary{cursor:pointer;font-weight:600}
+.bar{margin:10px 0}.bar .t{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.bar i{display:block;height:10px;border-radius:99px;background:var(--bad);margin-top:4px}
+.bar.o i{background:var(--info)}
+.empty{color:var(--muted);text-align:center;padding:28px 8px}
+.clr{margin-top:14px;background:none;border:0;color:var(--muted);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
+.exp{border:1px solid var(--line);background:none;color:var(--ink);border-radius:999px;padding:4px 14px;font:inherit;font-size:13px;cursor:pointer}
+.exp:hover{border-color:var(--info)}
+
+@media (hover:hover) and (pointer:fine){
+  .card:hover,.up:hover{border-color:var(--info);background-image:radial-gradient(240px circle at var(--cx,50%) var(--cy,50%),color-mix(in srgb,var(--info) 13%,transparent),transparent 70%)}
+  .tabs button:hover{color:var(--ink);border-color:var(--info)}
+}
+@media (prefers-reduced-motion:no-preference){
+  .card,.up{transition:transform .18s ease-out,border-color .2s;will-change:transform}
+  h1{transition:transform .25s ease-out}
+  h1 span{transition:color 1.2s ease,transform 1.2s ease}
+  .up:hover .ic{animation:bob .8s ease-in-out infinite}
+  @keyframes bob{50%{transform:translateY(-5px)}}
+  .tabs button{transition:color .2s,border-color .2s,background .2s}
+}
+
+h1{direction:ltr}
+h1 span{display:inline-block}
+h1 span:hover{color:var(--c);transform:translateY(-6px) scale(1.15);transition-duration:.12s}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1 aria-label="Validation"><span style="--c:#F4B63F">V</span><span style="--c:#E5736B">a</span><span style="--c:#58B79F">l</span><span style="--c:#79A9D6">i</span><span style="--c:#B58AE0">d</span><span style="--c:#F4B63F">a</span><span style="--c:#E5736B">t</span><span style="--c:#58B79F">i</span><span style="--c:#79A9D6">o</span><span style="--c:#B58AE0">n</span></h1>
+  <div class="ups">
+    <label class="up"><i class="pl"></i><i class="pl" style="animation-delay:1.3s"></i><input id="f" type="file" accept=".xlsx,.xls"><svg class="ic" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg><b>التحليل</b><span id="n1">ارفع الشيت الحالي</span></label>
+    <label class="up"><input id="g" type="file" accept=".xlsx,.xls"><svg class="ic" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg><b>المقارنة</b><span id="n2">ارفع شيت قديم</span></label>
+    <button type="button" class="up rbtn" id="rb"><svg class="ic" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><b>المناديب</b><span>167 اسم</span></button>
+  </div>
+  <p id="msg" role="alert"></p>
+  <div id="main" hidden>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="view"></div>
+    <button class="clr" id="clr">مسح الملفات</button>
+  </div>
+  <footer class="sig">Made by Mohamed Ashraf</footer>
+</div>
+<div class="modal" id="rm" hidden><div class="mbox" role="dialog" aria-modal="true" aria-label="كل المناديب"><div class="mh"><b id="rmt"></b><div class="mb"><button type="button" class="exp" id="rmc">نسخ</button><button type="button" class="exp" id="rmd">تحميل</button><button type="button" class="exp" id="rmx">إغلاق</button></div></div><div class="sub" id="rmm" style="min-height:1.4em"></div><div id="rml"></div></div></div>
+<script>
+const $=s=>document.querySelector(s), T=70;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const f1=x=>x.toFixed(1)+'%', sg=x=>(x>=0?'+':'−')+Math.abs(x).toFixed(1);
+const COLS=['Tracking ID','Business Name','Star Name','Star ID','Attempt Date','State','Exception Reason'];
+const LIST=['Postponed','Cancellation - العميل رفض الاستلام','Waiting for data modification - العنوان غير واضح','Waiting for data modification - رقم غلط','Retry delivery - العميل مش في العنوان','Cancellation - مشكلة في المنتج','Description / Number of items does not match'];
+const TABS=[['ov','نظرة عامة'],['st','المناديب'],['nm','أسماء المناديب'],['ws','أسوأ 30'],['fl','Attempts'],['cm','المقارنة']];
+let cur=null,old=null,tab='ov',sortBy='asr',low=false,lastKey='';
+const p2=n=>String(n).padStart(2,'0');
+function parse(v){
+  if(v instanceof Date)return{day:v.getFullYear()+'-'+p2(v.getMonth()+1)+'-'+p2(v.getDate()),time:p2(v.getHours())+':'+p2(v.getMinutes())};
+  const s=String(v||'').trim();return{day:s.slice(0,10),time:s.slice(10).trim()};
+}
+const isS=r=>r.st==='succeeded',isF=r=>r.st==='failed',isO=r=>r.st==='in progress';
+function cnt(rows){
+  const t=rows.length,o=rows.filter(isS).length,fl=rows.filter(isF).length,of=rows.filter(isO).length,p=n=>t?n/t*100:0;
+  return{t,o,fl,of,asr:p(o),ofd:p(of),exp:p(o+of)};
+}
+function reasons(rows){
+  const m=new Map();rows.filter(isF).forEach(r=>{const k=r.rs||'غير محدد';m.set(k,(m.get(k)||0)+1)});return m;
+}
+function stars(rows){
+  const m=new Map();
+  rows.forEach(r=>{const k=r.sid||r.star;if(!m.has(k))m.set(k,{id:k,name:r.star||k,rows:[]});m.get(k).rows.push(r)});
+  return[...m.values()].map(g=>{
+    const rs=[...reasons(g.rows)].sort((a,b)=>b[1]-a[1])[0];
+    return{...g,c:cnt(g.rows),top:rs,ofdRows:g.rows.filter(isO)};
+  });
+}
+function load(wb,name){
+  const sn=wb.SheetNames.find(n=>n.trim().toLowerCase()==='delivery attempts');
+  if(!sn)throw new Error('الملف '+name+' مفيهوش شيت اسمه Delivery Attempts');
+  const raw=XLSX.utils.sheet_to_json(wb.Sheets[sn],{defval:''});
+  if(!raw.length)throw new Error('الشيت في '+name+' فاضي');
+  const miss=COLS.filter(c=>!(c in raw[0]));
+  if(miss.length)throw new Error('أعمدة ناقصة في '+name+': '+miss.join('، '));
+  const rows=raw.map(o=>{const d=parse(o['Attempt Date']);return{id:String(o['Tracking ID']).trim(),biz:String(o['Business Name']).trim(),star:String(o['Star Name']).trim(),sid:String(o['Star ID']).trim(),day:d.day,time:d.time,st:String(o['State']).trim().toLowerCase(),rs:String(o['Exception Reason']).trim()}});
+  const dm={};rows.forEach(r=>dm[r.day]=(dm[r.day]||0)+1);
+  const top=Object.entries(dm).sort((a,b)=>b[1]-a[1])[0];
+  return{name:(top&&top[0])||name,rows};
+}
+function bind(id,nid,set){
+  const inp=$(id),box=inp.closest('.up');
+  const go=async f=>{
+    const msg=$('#msg');msg.textContent='';
+    if(!f)return;
+    try{
+      const d=load(XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true}),f.name);
+      set(d);$(nid).textContent=d.name+' ('+d.rows.length+' صف)';
+    }catch(err){msg.textContent=err.message||'مقدرتش أقرا الملف'}
+    inp.value='';draw();
+  };
+  inp.addEventListener('change',e=>go(e.target.files[0]));
+  ['dragenter','dragover'].forEach(t=>box.addEventListener(t,e=>{e.preventDefault();box.classList.add('drag')}));
+  ['dragleave','drop'].forEach(t=>box.addEventListener(t,e=>{e.preventDefault();box.classList.remove('drag')}));
+  box.addEventListener('drop',e=>go(e.dataTransfer.files[0]));
+}
+bind('#f','#n1',d=>{cur=d;if(tab==='cm'&&!old)tab='ov'});
+bind('#g','#n2',d=>{old=d;if(cur)tab='cm'});
+$('#clr').onclick=()=>{cur=old=null;tab='ov';$('#n1').textContent='ارفع الشيت الحالي';$('#n2').textContent='ارفع شيت قديم';$('#msg').textContent='';draw()};
+function draw(){
+  document.body.classList.toggle('loaded',!!(cur||old));route();
+  $('#main').hidden=!(cur||old);if(!(cur||old))return;
+  $('#tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" data-k="${k}">${l}</button>`).join('');
+  $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.k;draw()});
+  $('#view').innerHTML=(!cur&&tab!=='cm')?'<div class="empty">ارفع الشيت الحالي في مربع التحليل</div>':({ov:ovH,st:stH,nm:nmH,ws:wsH,fl:flH,cm:cmH})[tab](cur);
+  const s=$('#sort'),l=$('#low');
+  if(s){s.onchange=()=>{sortBy=s.value;draw()};l.onchange=()=>{low=l.checked;draw()}}
+  const key=tab+'|'+(cur?cur.name+cur.rows.length:'');
+  if(tab==='ov'&&key!==lastKey)countUp();
+  lastKey=key;
+}
+function ovH(cur){
+  const c=cnt(cur.rows),sa=stars(cur.rows).filter(s=>s.ofdRows.length).sort((a,b)=>b.ofdRows.length-a.ofdRows.length);
+  const box=(l,n,s,cl='')=>`<div class="card"><div class="lbl">${l}</div><div class="num ${cl}">${n}</div><div class="sub">${s}</div></div>`;
+  return`<div class="grid">
+  ${box('أوردرات',c.t,'كل المحاولات')}
+  ${box('اتسلم',c.o,'State = Succeeded','good')}
+  ${asrBox(c)}
+  ${box('OFD',f1(c.ofd),'مع المندوب ÷ أوردرات')}
+  ${box('نسبة التسليم المتوقعة',f1(c.exp),'ASR + OFD')}
+  <div class="card full notilt"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="lbl">مع المندوب (OFD)</div><button class="exp" data-exp="ofd">Export</button></div><div class="num">${c.of}</div>
+  ${sa.length?sa.map(s=>`<div class="row"><span>${esc(s.name)}</span><b>${s.ofdRows.length}</b></div>`).join(''):'<div class="sub">مفيش أوردرات مع المناديب</div>'}</div></div>`;
+}
+function asrBox(c){
+  const d=c.asr-T,L=2*Math.PI*52,v=Math.min(100,c.asr)/100*L;
+  return`<div class="card full asr"><svg viewBox="0 0 130 130" width="110" height="110" role="img" aria-label="ASR ${f1(c.asr)}"><circle cx="65" cy="65" r="52" fill="none" stroke="var(--line)" stroke-width="11"/><circle class="pr" cx="65" cy="65" r="52" fill="none" stroke="${d>=0?'var(--good)':'var(--bad)'}" stroke-width="11" stroke-linecap="round" transform="rotate(-90 65 65)" data-v="${v.toFixed(1)}" style="stroke-dasharray:${v.toFixed(1)} ${L.toFixed(1)}"/><line x1="65" y1="5" x2="65" y2="23" stroke="var(--ink)" stroke-width="2.5" transform="rotate(${T*3.6} 65 65)"/></svg><div><div class="lbl">ASR</div><div class="num ${d>=0?'good':'bad'}">${f1(c.asr)}</div><div class="sub">الهدف ${T}% والفرق ${sg(d)} نقطة</div></div></div>`;
+}
+function stH(cur){
+  const all=stars(cur.rows);let a=all.slice();
+  if(low)a=a.filter(s=>s.c.asr<T);
+  a.sort(sortBy==='asr'?(x,y)=>x.c.asr-y.c.asr:(x,y)=>y.c.t-x.c.t);
+  const w=all.filter(s=>s.ofdRows.length).length;
+  return`<div class="ctl"><select id="sort" aria-label="الترتيب"><option value="asr"${sortBy==='asr'?' selected':''}>الأقل ASR الأول</option><option value="t"${sortBy==='t'?' selected':''}>الأكتر أوردرات</option></select>
+  <label><input type="checkbox" id="low"${low?' checked':''}> تحت ${T}%</label><button class="exp" data-exp="all" style="margin-inline-start:auto">Export</button></div>
+  <p class="defs">${w} مندوب شايل أوردرات OFD من إجمالي ${all.length} مندوب</p>
+  <div class="stars">${a.map(s=>{const c=s.c,d=c.asr-T;return`<div class="card st ${d>=0?'ok':'lo'}"><h3><span>${esc(s.name)}</span><span class="${d>=0?'good':'bad'}">${f1(c.asr)}</span></h3>
+  <div class="kv"><span>الأوردرات: <b>${c.t}</b></span><span>اتسلم: <b>${c.o}</b></span><span>الفرق عن ${T}%: <b class="${d>=0?'good':'bad'}">${sg(d)} نقطة</b></span><span>المتوقعة: <b>${f1(c.exp)}</b></span>
+  <span style="grid-column:1/-1">أكبر حالات: <b>${s.top?esc(s.top[0])+' ('+s.top[1]+')':'مفيش حالات'}</b></span></div>
+  <button class="exp" style="margin-top:8px" data-exp="star" data-id="${esc(s.id)}">Export</button>
+  ${s.ofdRows.length?`<details><summary>معاه ${s.ofdRows.length} أوردر لسه (OFD)</summary>${s.ofdRows.map(r=>`<div class="row"><span>${esc(r.id)}<br><span class="sub">${esc(r.biz)}</span></span><span class="sub">${esc(r.time||r.day)}</span></div>`).join('')}</details>`:''}</div>`}).join('')||'<div class="empty">مفيش مناديب تحت الهدف</div>'}</div>`;
+}
+const ROSTER=["IM-Ali Ramadan Mohamed -P", "IM-Mina Melad Saad -P", "IM-Mostafa Sayed Abdelnaim -I", "IM-Mohamed Ahmed Kulaib -W", "IM-Fathy Mahmoud Mahdy -D", "IM-Saad Yasser Saad -E", "IM-Ahmed Abdelmaksoud Ahmed -B", "IM-Mohamed Abbas Ahmed Abbas -V", "IM-Ahmed Mohamed Abbas -B", "IM-Sayed Mahmoud Abdelfattah -P", "IM-Mohamed Magdy Shehata -B", "IM-Elshareef Mohamed Sayed -W", "IM-Sherif Khaled Abdelmohsen -B", "IM-Youssef Taha Morsy -H", "IM-Ziad Ashraf Mohamed -H", "IM-Rashed Mohamed Omar Aly -H", "IM-Labib Mahmoud Labib -W", "IM-Ehab Hesham Rabie -V", "IM-Mostafa Mahmoud Ahmed -V", "IM-Adham Ahmed Gharib Ahmed -H", "IM-Philopateer Emad Sobhy Messak Sefein -W", "IM-Abdelrahman Adel Aty Elsayed -H", "IM-Wagdy Fekry Attia -I", "IM-Hassan Abdelazim Labib -H", "IM-Moath Mohammed Abdelghona -M", "IM-Ahmed Mohamed Mostafa -H", "IM-Ramy Ahmed Ahmed Amin -W", "IM-Abdelrahman Mohmmed Sayed -H", "IM-Seif Hatem Elsayed -H", "IM-Mostafa Mahmoud Fathy -I", "IM-Mahmoud Hassanein Mohamed -T", "IM-Amr Tarek Amin Youssef -H", "IM-Abdelrahman Tarek Rabie -B", "IM-Bilal Khaled Gomaa -I", "IM-Mohamed Ahmed Safwat -I", "IM-Ahmed Mohamed Hussein -P", "IM-Mahmoud Hassan Hassan\t -I", "IM-Eslam Mohamed Sayed -MV", "IM-Mohamed Samir Abdelnaaem -I", "IM-Ayman Magdy Saad -Z", "IM-Mohamed Gamal Nasser\t -H", "IM-Aly Tarek Aly -BW", "IM-Abdelhafiz Galal Mahmoud -Z", "IM-Maher Makram Lamey -I", "IM-Mohamed Ahmed Abdullah -I", "IM-Mohamed Adel Mohamed\t -I", "IM-Mahmoud Osama Mahmoud -MV", "IM-Abdelrahman Gamal Refaat -W", "IM-Ahmed Farag Ahmed Mohamed -S", "IM-Sherif Nabil Abdelghaffar -ML", "IM-Khaled Mohamed Mostafa -W", "IM-Obeid Hanafy Abdelghaffar -E", "IM-Mohamed Sayed Mohamed -H", "IM-Mohamed Ahmed Mohamed -I", "IM-Huda Ahmed Abdullah -I", "IM-Ahmed Mohamed Mohamed -H", "IM-Faris Yasser Eid\t -H", "IM-Abdallah Anwar Elsayed -BW", "IM-Ali Orabi Ali Jad   -Z", "IM-Ahmed Abdel Zaher Ali -Z", "IM-Youssef Mohamed Shaaban  -I", "IM-Mohamed Nagy Mohamed \t\t -B", "IM-Walid Hassan Elsayed -W", "IM-Mohamed Sabah Elsayed -W", "IM-Islam Fares Abdullah \t -B", "IM-Yousef Tarek Soliman\t\t -H", "IM-Osama Mahmoud Shibl -C", "IM-Islam Essam Fathy\t\t -Capital", "IM-Mohamed Ashraf Mohamed -E", "IM-Badr Hussein Al-Hussein -F", "IM-Ahmed Ashraf Mohamadi -MV", "IM-Yousry Mohamed Sayed -E", "IM-Mohamed Sayed Ragab -P", "IM-Yahya Muhammad Yahya -I", "IM-Mohamed Reda Rabie\t - SC", "IM-Islam Alaa Abdelhamid -I", "IM-Mostafa AbdelTawwab Gaballah -H", "IM-Abdulgelil Sayed  Abdulgelil  -Z", "IM-Amr Ali Eid -I", "IM-Bassem Talaat Mohamed -E", "IM-Hosni Abdelfattah Abdelrabbo -BH", "IM-Mustafa Najeh Abdulkhair -KA", "IM-Omar Essam Tawfiq -KA", "IM-Ahmed Mustafa Ali -B", "IM-Ahmed Mohamed Ahmed -F", "IM-Ahmed Mohamed Saber -W", "IM-Omar Kamal Ismail -I", "IM-Ahmed Khaled Qassem -B", "IM-Mohamed Mostafa Mohamed\t -Capital", "IM-Mohamed Arabi Mahmoud -H", "IM-Ahmed Gamal Nasser -P", "IM-Abdallah Qorashy Ahmed Mohamed -W", "IM-Abdulrahman Saleh Fawzi -Z", "IM-Ahmed Abdelazim Mohamed  -I", "IM-Abdelrahman Ramadan Mohamed\t -P", "IM-Ahmed Gamal Haras -P", "IM-Abdulrahman Mohamed Hassanin -B", "IM-Yassin Michael Masri -B", "IM-Abdulmohsen Ismail Abdulmohsen -KA", "IM-Wael Hussein Mohamed -U", "IM-Khalil Khalid Khalil -H", "IM-Eman Mohamed Naseer Mohamed -B", "IM-Mohamed Gamal Haras -BP", "IM-Amin Abdelhalim Amin -B", "IM-Mohamed Abdelmahfouz Zaki -I", "IM-Abdulrahman Mohamed Ahmad -F", "IM-Ahmed Ali Afifi -BI", "IM-Fares Adel Ramadan -I", "IM-Mahmoud Mounir Abdelsalam -S", "IM-Ahmed Khaled Ahmed -G", "IM-Abdulrahman Mahmoud Abdulhamid -MV", "IM-Ahmed Hassanein Mohamed -W", "IM-Mustafa Saeed Mohamed -MV", "IM-Abdelaal Hassanein Mohamed -T", "IM-Alaa Emad Hosny -GZ", "IM-Mohamed Hamdy Salah Abdelrahman -S", "IM-Mohamed Gamal Ahmed -B", "IM-Yahya Sayed Yahya -P", "IM-Yousef Othman Saber -Z", "IM-Kirols Youssef Elmasry -B", "IM-Sayed Ibrahim Abdelfattah -U", "IM-Islam Mohamed Mahmoud -P", "IM-Abdulrahman Samir Ashour -GZ", "IM-Mohamed Adel Sobhi -MV", "IM-Haytham Mohamed Abdallah -Z", "IM-Walid Essam Abdulgelil -Capital", "IM-Mohammed Abdelghani Ahmed -U", "IM-Ashraf Riad Mujahid\t -BH", "IM-Abdulrahman Khaled Qasim -B", "IM-Ahmed Hassan Sayed -S", "IM-Ahmed Mohamed Saddar Ibrahim -S", "IM-Abdullah Mohammed Hassanein -T", "IM-Mohamed Mansour Abdullah Mohamed\t\t\t -M", "IM-Youssef Omar Abdullatif -BM", "IM-Mohamed Ahmed Abdallah  -D", "IM-Mostafa Mohamed Gamal -U", "IM-Mohamed Imadaldin Abdalrahman -P", "IM-Mohammed Fayez Abbas -BU", "IM-Mohamed Saber Shehata -S", "IM-Mahmoud Hanafy Mahmoud \t -F", "IM-Mohamed Moursy Mohamed -D", "IM-Mahmoud Mohamed Abdelmawgod\t -S", "IM-Gamal Hussein Abdelawy\t -P", "IM-Abdelaziz Abdullah Salah -P", "IM-Mohamed Karam Ahmed -U", "IM-Saed Samir Elsayed Mahmoud  -ML", "IM-Ahmed Mahmoud Abdeltwab\t -S", " IM-Yahia Eid Mohamed -BT", "IM-Ahmed Helmy Abdelhamid -W", "IM-Mustafa Samir Mustafa Abdelhalim -S", "IM-Mahmoud Fawzy Abdelazim -T", "IM-Ramadan Atia Othman -E", "IM-Hossam Ahmed Mohamed\t\t\t -BSN", "IM-Tariq Emad Hosni -BU", "IM-Mohamed AbdelHay AbdelFattah -M", "IM-Mohamed Raafat Attia -P", "IM-Mohamed Adel Mohamed -E", "IM-Hamoda Hassanin Mohamed -BW", "IM-Abdelrahman Rabie Abdelaliem -D", "IM-Maged Mansour Rizk -D", "IM-Sayed Hussain Sayed -BS", "IM-Mohamed Hassan Mohamed -E", "IM-Mahmoud Abdel Naby Hussein Gadallah -E", "IM-Hassan Ibrahim Abozaid Abdelnaeem -F", "IM-Yasser Mohamed Abdelfatah -P", "IM-Mourdy Rizk Ibrahim -E", "IM-Haitham Ataia Othman -S"];
+const ROS=ROSTER.map(r=>({raw:r,name:String(r).replace(/\s+/g,' ').trim()}));
+const nk=s=>String(s).replace(/\s*-\s*/g,'-').replace(/\s+/g,' ').trim().toLowerCase();
+function absent(rows){
+  const raw=new Set(rows.map(r=>nk(r.star)));
+  return ROS.filter(r=>!raw.has(nk(r.raw))).map(r=>r.name);
+}
+function nmH(cur){
+  const a=absent(cur.rows),p=ROS.length-a.length;
+  return`<div class="card notilt"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div class="lbl">غايبين ${a.length} من ${ROS.length}</div><div style="display:flex;gap:8px"><button class="exp" data-exp="cp">نسخ</button><button class="exp" data-exp="nm">تحميل</button></div></div><div class="sub">معاهم شغل في الشيت: ${p}</div><div id="cpm" class="sub" style="min-height:1.4em"></div>${a.length?a.map(n=>`<div class="row" dir="ltr"><span>${esc(n)}</span></div>`).join(''):'<div class="sub">كل المناديب ليهم شغل في الشيت</div>'}</div>`;
+}
+function wsH(cur){
+  const wn=stars(cur.rows).sort((x,y)=>x.c.asr-y.c.asr).slice(0,30);
+  return`<div class="card notilt"><div class="lbl">أسوأ ${wn.length} مندوب (الأقل ASR)</div>${wn.map((s,i)=>`<div class="row"><span>${i+1}. ${esc(s.name)}</span><span><b class="${s.c.asr>=T?'good':'bad'}">${f1(s.c.asr)}</b> <span class="sub">${s.c.t} أوردر</span></span></div>`).join('')}</div>`;
+}
+function flH(cur){
+  const c=cnt(cur.rows),items=[...reasons(cur.rows)].sort((a,b)=>b[1]-a[1]);
+  const mx=Math.max(1,c.of,...items.map(i=>i[1])),bar=(l,n,cl='')=>`<div class="bar ${cl}"><div class="t"><span>${esc(l)}</span><b>${n}</b></div><i style="width:${n/mx*100}%"></i></div>`;
+  const other=c.t-c.o-c.fl-c.of;
+  return`<div class="card notilt">${items.length?items.map(i=>bar(i[0],i[1])).join(''):'<div class="sub">مفيش حالات</div>'}${bar('مع المندوب (OFD) - مش فشل',c.of,'o')}
+  ${other?`<div class="sub bad">حالات تانية: ${other}</div>`:''}</div>`;
+}
+function cmH(){
+  if(!cur||!old)return`<div class="empty">ارفع الشيت الحالي في مربع التحليل والشيت القديم في مربع المقارنة</div>`;
+  const A=old,B=cur,ca=cnt(A.rows),cb=cnt(B.rows);
+  const line=(l,a,b,fmt,dd)=>`<div class="row"><span>${l}</span><span>${fmt(a)} ← ${fmt(b)} <b class="${dd>=0?'good':'bad'}">(${sg(dd)})</b></span></div>`;
+  const blk=(t,x,y)=>`<div class="card ${t==='الخط العام'?'full':''}"><h3 style="margin:0 0 4px;font-size:17px">${esc(t)}</h3>
+  ${line('ASR',x.asr,y.asr,f1,y.asr-x.asr)}${line('OFD',x.ofd,y.ofd,f1,y.ofd-x.ofd)}${line('أوردرات',x.t,y.t,v=>v,y.t-x.t)}</div>`;
+  const sa=new Map(stars(A.rows).map(s=>[s.id,s])),sb=new Map(stars(B.rows).map(s=>[s.id,s])),z={t:0,asr:0,ofd:0};
+  const ids=[...new Set([...sa.keys(),...sb.keys()])];
+  return`<p class="defs">${esc(A.name)} ← ${esc(B.name)}</p><div class="stars">${blk('الخط العام',ca,cb)}
+  ${ids.map(id=>blk((sb.get(id)||sa.get(id)).name,sa.get(id)?.c||z,sb.get(id)?.c||z)).join('')}</div>`;
+}
+if(matchMedia('(hover:hover) and (pointer:fine)').matches&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+  const h=$('h1');
+  addEventListener('mousemove',e=>{
+    
+    const x=e.clientX/innerWidth-.5,y=e.clientY/innerHeight-.5;
+    h.style.transform='translate('+(-x*16)+'px,'+(-y*8)+'px)';
+    const c=e.target.closest&&e.target.closest('.card:not(.notilt),.up');
+    if(c){
+      const r=c.getBoundingClientRect(),px=(e.clientX-r.left)/r.width,py=(e.clientY-r.top)/r.height;
+      c.style.setProperty('--cx',px*100+'%');c.style.setProperty('--cy',py*100+'%');
+      c.style.transform='perspective(700px) rotateX('+((.5-py)*6)+'deg) rotateY('+((px-.5)*6)+'deg) translateY(-2px)';
+    }
+  });
+  document.addEventListener('mouseout',e=>{
+    const c=e.target.closest&&e.target.closest('.card,.up');
+    if(c&&!c.contains(e.relatedTarget))c.style.transform='';
+  });
+  document.addEventListener('mouseleave',()=>{h.style.transform=''});
+}
+function countUp(){
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  document.querySelectorAll('#view .pr').forEach(c=>{const L=2*Math.PI*52;c.style.transition='none';c.style.strokeDasharray='0 '+L;c.getBoundingClientRect();c.style.transition='stroke-dasharray 1s ease-out';c.style.strokeDasharray=c.dataset.v+' '+L});
+  document.querySelectorAll('#view .num').forEach(el=>{
+    const m=el.textContent.trim().match(/^(\d+(?:\.\d+)?)(%?)$/);if(!m)return;
+    const v=+m[1],dc=(m[1].split('.')[1]||'').length,u=m[2],t0=performance.now();
+    (function f(t){const k=Math.min(1,(t-t0)/900),e=1-Math.pow(1-k,3);el.textContent=(v*e).toFixed(dc)+u;if(k<1)requestAnimationFrame(f)})(t0);
+  });
+}
+const RT=document.createElementNS('http://www.w3.org/2000/svg','svg');
+RT.setAttribute('class','route');RT.setAttribute('aria-hidden','true');
+RT.innerHTML='<path id="rtp" fill="none"/><circle r="5"><animateMotion dur="3.2s" repeatCount="indefinite"><mpath href="#rtp"/></animateMotion></circle>';
+document.querySelector('.app').appendChild(RT);
+function route(){
+  const A=document.querySelector('.app').getBoundingClientRect(),h=document.querySelector('h1').getBoundingClientRect(),b=document.querySelector('.up').getBoundingClientRect();
+  const x1=h.left+h.width/2-A.left,y1=h.bottom-A.top,x2=b.left+b.width/2-A.left,y2=b.top-A.top;
+  RT.setAttribute('width',A.width);RT.setAttribute('height',A.height);
+  RT.querySelector('path').setAttribute('d','M'+x1+' '+y1+' C '+x1+' '+(y1+(y2-y1)*.7)+' '+x2+' '+(y1+(y2-y1)*.1)+' '+x2+' '+(y2-6));
+}
+route();addEventListener('resize',route);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(route);
+const SN={succeeded:'Succeeded',failed:'Failed','in progress':'In Progress'};
+function dl(wb,n){XLSX.writeFile(wb,String(n).replace(/[^\w\u0600-\u06FF .()-]/g,'_')+'.xlsx')}
+function exportOfd(){
+  const sa=stars(cur.rows).filter(s=>s.ofdRows.length).sort((a,b)=>b.ofdRows.length-a.ofdRows.length);
+  const sum=sa.map(s=>({'Star Name':s.name,'OFD':s.ofdRows.length}));
+  const rows=[];sa.forEach(s=>s.ofdRows.forEach(r=>rows.push({'Star Name':s.name,'Tracking ID':r.id,'State':SN[r.st]||r.st})));
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(sum,{header:['Star Name','OFD']}),'OFD Summary');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows,{header:['Star Name','Tracking ID','State']}),'OFD Tracking');
+  dl(wb,'OFD_'+cur.name);
+}
+function copyText(t,n,m){
+  const ok=()=>{m.textContent='اتنسخت '+n+' اسم'};
+  const fb=()=>{const x=document.createElement('textarea');x.value=t;document.body.appendChild(x);x.select();try{document.execCommand('copy');ok()}catch(e){m.textContent='مقدرتش أنسخ، حدد الأسماء وانسخها بإيدك'}x.remove()};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,fb);else fb();
+}
+function namesXlsx(a,file){
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(a.map(n=>({'Star Name':n})),{header:['Star Name']}),'Stars');
+  dl(wb,file);
+}
+function copyNames(){const a=absent(cur.rows);copyText(a.join('\t'),a.length,$('#cpm'))}
+function exportNames(){namesXlsx(absent(cur.rows),'Absent_Stars_'+cur.name)}
+function openRoster(){
+  $('#rmt').textContent='كل المناديب ('+ROS.length+')';
+  $('#rml').innerHTML=ROS.map(r=>`<div class="row" dir="ltr"><span>${esc(r.name)}</span></div>`).join('');
+  $('#rmm').textContent='';$('#rm').hidden=false;
+}
+$('#rb').addEventListener('click',openRoster);
+$('#rmx').onclick=()=>{$('#rm').hidden=true};
+$('#rm').addEventListener('click',e=>{if(e.target.id==='rm')$('#rm').hidden=true});
+addEventListener('keydown',e=>{if(e.key==='Escape')$('#rm').hidden=true});
+$('#rmc').onclick=()=>copyText(ROS.map(r=>r.name).join('\t'),ROS.length,$('#rmm'));
+$('#rmd').onclick=()=>namesXlsx(ROS.map(r=>r.name),'All_Stars');
+function exportAll(){
+  const rows=stars(cur.rows).sort((a,b)=>a.c.asr-b.c.asr).map(s=>({'Star Name':s.name,'Attemps':s.c.t,'OFD':s.c.of}));
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows,{header:['Star Name','Attemps','OFD']}),'Stars');
+  dl(wb,'Stars_'+cur.name);
+}
+function exportStar(id){
+  const s=stars(cur.rows).find(x=>String(x.id)===id);if(!s)return;
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet([{'Star Name':s.name,'Attemps':s.c.t,'OFD':s.c.of}]),'Summary');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(s.rows.map(r=>({'Tracking ID':r.id,'Business Name':r.biz,'Attempt Date':r.day,'Attempt Time':r.time,'State':SN[r.st]||r.st,'Exception Reason':r.rs}))),'Details');
+  dl(wb,s.name);
+}
+$('#view').addEventListener('click',e=>{
+  const b=e.target.closest('[data-exp]');if(!b||!cur)return;
+  if(b.dataset.exp==='ofd')exportOfd();else if(b.dataset.exp==='all')exportAll();else if(b.dataset.exp==='cp')copyNames();else if(b.dataset.exp==='nm')exportNames();else exportStar(b.dataset.id);
+});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>e.preventDefault());
+</script>
+</body>
+</html>
